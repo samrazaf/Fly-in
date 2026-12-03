@@ -5,4 +5,4 @@ install:
 	uv add pygame
 
 run:
-	uv run -m src.visual
+	uv run main.py

@@ -72,7 +72,7 @@ if __name__ == "__main__":
         screen.blit(background, (0, 0))
         for x, y in points_ecran:
             # on soustrait la moitié de l'image pour la centrer sur le point
-            pygame.draw.circle(screen, "blue", (x -25, y -25), 10)
+            pygame.draw.circle(screen, "red", (x -25, y -25), 10)
 
             #screen.blit(plateform, (x - 25, y - 25))
 

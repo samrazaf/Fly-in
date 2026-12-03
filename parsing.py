@@ -6,7 +6,7 @@
 #  By: samrazaf <samrazaf@student.42antananari   +#+  +:+       +#+         #
 #                                              +#+#+#+#+#+   +#+            #
 #  Created: 2026/11/17 15:54:19 by samrazaf        #+#    #+#               #
-#  Updated: 2026/11/26 14:26:08 by samrazaf        ###   ########.fr        #
+#  Updated: 2026/12/02 14:51:50 by samrazaf        ###   ########.fr        #
 #                                                                           #
 # ************************************************************************* #
 
@@ -415,6 +415,18 @@ class ParsingData:
         inventory['hubs'] = hub_name
         inventory['connections'] = connection
         return inventory
+
+    def let_graph(self, data: Inventory) -> dict[str, str | tuple[str]]:
+        connection = data["connections"]
+        list_graph = {}
+        for p, _ in data['hubs'].items():
+            summit = []
+            for c in connection:
+                if c['a'] == p:
+                    summit.append(c['b'])
+            list_graph[p] = summit
+        return list_graph
+
 
 if __name__ == "__main__":
     try:
