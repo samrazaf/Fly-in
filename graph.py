@@ -19,7 +19,7 @@ class HubData:
         self.type = value['type']
         self.color = value['options']['color']
         self.zone = value['options']['zone']
-        self.max_drones = value['options']['max_drones']
+        self.max_drones = int(value['options']['max_drones'])
         self.connection = connection.get(name, [])
 
 
@@ -82,6 +82,8 @@ class Pathfinding:
             path.append(previous[path[-1]])
         path.reverse()
         return path
+
+
 
     #def allowed_hub(self) -> list:
     #    allowed = []

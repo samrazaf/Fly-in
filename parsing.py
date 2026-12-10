@@ -6,7 +6,7 @@
 #  By: samrazaf <samrazaf@student.42antananari   +#+  +:+       +#+         #
 #                                              +#+#+#+#+#+   +#+            #
 #  Created: 2026/11/17 15:54:19 by samrazaf        #+#    #+#               #
-#  Updated: 2026/12/02 14:51:50 by samrazaf        ###   ########.fr        #
+#  Updated: 2026/12/10 11:30:48 by samrazaf        ###   ########.fr        #
 #                                                                           #
 # ************************************************************************* #
 
@@ -326,9 +326,23 @@ class ParsingValidator:
                 else:
                     raise ParseError(f"[ERROR] of line: {number} == unknown"
                                      f" type of line '{line}'")
-            except ValidationError as error:
+            except ValidationError:
+                if new_line.startswith("nb_drone"):
+                    raise ParseError(f"[ERROR] of line {number} == invalid"
+                                     f" format of {line!r}\nCorrect format:"
+                                     " 'nb_drones: <int>'")
+                if new_line.startswith("connection"):
+                    raise ParseError(f"[ERROR] of line {number} == invalid"
+                                     f" format of {line!r}\nCorrect format:"
+                                     " 'connection: <name>-<name> "
+                                     "[max_link_capacity=<int>]'")
+                if new_line.startswith(hub_type):
+                    raise ParseError(f"[ERROR] of line {number} == invalid"
+                                        f" format of {line!r}\nCorrect format:"
+                                        " '<hub_type>: <int> <int> [color=<str>"
+                                        " max_drones=<int> zone=<str>]'")
                 raise ParseError(f"[ERROR] of line: {number} == invalid"
-                                 f" format: {line!r}") from error
+                                 f" format: {line!r}")
         return True
 
 
@@ -395,7 +409,10 @@ class ParsingData:
                     for params in option_re.finditer(hub.group("option")):
                         key = params.group("key")
                         value = params.group("value")
-                        option_value[key] = value
+                        if key == "max_drones":
+                            option_value[key] = int(value)
+                        else:
+                            option_value[key] = value
 
                 if "zone" not in option_value.keys():
                     option_value['zone'] = "normal"
@@ -416,16 +433,29 @@ class ParsingData:
         inventory['connections'] = connection
         return inventory
 
-    def let_graph(self, data: Inventory) -> dict[str, str | tuple[str]]:
-        connection = data["connections"]
-        list_graph = {}
-        for p, _ in data['hubs'].items():
-            summit = []
-            for c in connection:
-                if c['a'] == p:
-                    summit.append(c['b'])
-            list_graph[p] = summit
-        return list_graph
+    #def let_graph(self, data: Inventory) -> dict[str, str | tuple[str]]:
+    #    connection = data["connections"]
+    #    list_graph = {}
+    #    for p, _ in data['hubs'].items():
+    #        summit = []
+    #        for c in connection:
+    #            if c['a'] == p:
+    #                summit.append(c['b'])
+    #        list_graph[p] = summit
+    #    return list_graph
+
+    def let_graph(self, data: Inventory) -> dict[str, list[str]]:
+        """Build the adjacency list (connections are bidirectional)."""
+        graph: dict[str, list[str]] = {name: [] for name in data['hubs']}
+        for c in data['connections']:
+            graph[c['a']].append(c['b'])
+            graph[c['b']].append(c['a'])
+        return graph
+
+    def link_capacity(self, data: Inventory) -> dict[frozenset[str], int]:
+        """Return max_link_capacity of each connection."""
+        return {frozenset((c['a'], c['b'])): c['capacity']
+            for c in data['connections']}
 
 
 if __name__ == "__main__":
