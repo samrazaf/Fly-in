@@ -1,15 +1,3 @@
-# ************************************************************************* #
-#                                                                           #
-#                                                      :::      ::::::::    #
-#  parsing.py                                        :+:      :+:    :+:    #
-#                                                  +:+ +:+         +:+      #
-#  By: samrazaf <samrazaf@student.42antananari   +#+  +:+       +#+         #
-#                                              +#+#+#+#+#+   +#+            #
-#  Created: 2026/11/17 15:54:19 by samrazaf        #+#    #+#               #
-#  Updated: 2026/12/10 11:30:48 by samrazaf        ###   ########.fr        #
-#                                                                           #
-# ************************************************************************* #
-
 from pydantic import BaseModel, ValidationError, Field
 from typing import Annotated, TypedDict
 import pathlib
@@ -71,10 +59,10 @@ class ValidatorParserHub(BaseModel):
                       r"\["
                       r"(?:zone=[a-zA-Z_]+"
                       r"|color=[^\W\d]+"
-                      r"|max_drones=\d+)"
+                      r"|max_drones=0*\d+)"
                       r"(?:\x20(?:zone=[a-zA-Z_]+"
                       r"|color=[^\W\d]+"
-                      r"|max_drones=\d+)){0,2}"
+                      r"|max_drones=0*\d+)){0,2}"
                       r"\](?:\s*#+.*)?"
                       r")?)$"
                       ))]
@@ -91,7 +79,7 @@ class ValidatorParserConnection(BaseModel):
                               r"(?:"
                               r"\x20"
                               r"\["
-                              r"max_link_capacity=\d+"
+                              r"max_link_capacity=0*[1-9]\d*"
                               r"\](?:\s*#+.*)?"
                               r")?)$"
                               ))]
@@ -211,6 +199,18 @@ class ParsingValidator:
         return True
 
     def check_zone(self, data: str, number: int) -> bool:
+        """_summary_
+
+        Args:
+            data (str): _description_
+            number (int): _description_
+
+        Raises:
+            ParseError: _description_
+
+        Returns:
+            bool: _description_
+        """        
         if re.findall(r"(zone)", data):
             pass
         else:
@@ -223,7 +223,7 @@ class ParsingValidator:
 
     def check_connection(self, data: str, line: str, number: int) -> bool:
         hub = re.findall(r"^(hub|start_hub|end_hub):"
-                         r"\x20(\w+[^\s])", data, re.MULTILINE)
+                         r"\x20([^\s-]+)", data, re.MULTILINE)
         value: list[str] = []
         for i in hub:
             _, y = i
@@ -236,6 +236,19 @@ class ParsingValidator:
                 raise ParseError(f"[ERROR] in line {number} == invalid"
                                  f" or indefined hub name {line!r}")
         return True
+
+    def check_max_drones(self, line: str, number: int) -> bool:
+        hub = re.findall(r"max_drones=(\d+)+", line)
+        if hub == []:
+            return True
+        else:
+            value = int(hub[0])
+            if value == 0:
+                raise ParseError(f"[ERROR] in line {number} =="
+                                 " max_drones must be a positive "
+                                 f"integer {line!r}")
+            else:
+                return True
 
     def check_duplicate_connection(self, data: str, line: str,
                                    number: int) -> bool:
@@ -320,6 +333,8 @@ class ParsingValidator:
                     self.check_duplicate_connection(data, line, number)
                 elif new_line.startswith(hub_type):
                     valid_hub(hub=line)
+                    if new_line.startswith("hub"):
+                        self.check_max_drones(new_line, number)
                     self.check_hub(line, number)
                     self.check_zone(line, number)
                     self.check_duplicate_pos(data, line, number)
@@ -330,22 +345,20 @@ class ParsingValidator:
                 if new_line.startswith("nb_drone"):
                     raise ParseError(f"[ERROR] of line {number} == invalid"
                                      f" format of {line!r}\nCorrect format:"
-                                     " 'nb_drones: <int>'")
+                                     " 'nb_drones: <posit_int>'")
                 if new_line.startswith("connection"):
                     raise ParseError(f"[ERROR] of line {number} == invalid"
                                      f" format of {line!r}\nCorrect format:"
                                      " 'connection: <name>-<name> "
-                                     "[max_link_capacity=<int>]'")
+                                     "[max_link_capacity=<posit_int>]'")
                 if new_line.startswith(hub_type):
                     raise ParseError(f"[ERROR] of line {number} == invalid"
                                         f" format of {line!r}\nCorrect format:"
                                         " '<hub_type>: <int> <int> [color=<str>"
-                                        " max_drones=<int> zone=<str>]'")
+                                        " max_drones=<posit_int> zone=<str>]'")
                 raise ParseError(f"[ERROR] of line: {number} == invalid"
                                  f" format: {line!r}")
         return True
-
-
 
 class ParsingData:
     def pick_data(self, data: str) -> Inventory:
@@ -433,17 +446,6 @@ class ParsingData:
         inventory['connections'] = connection
         return inventory
 
-    #def let_graph(self, data: Inventory) -> dict[str, str | tuple[str]]:
-    #    connection = data["connections"]
-    #    list_graph = {}
-    #    for p, _ in data['hubs'].items():
-    #        summit = []
-    #        for c in connection:
-    #            if c['a'] == p:
-    #                summit.append(c['b'])
-    #        list_graph[p] = summit
-    #    return list_graph
-
     def let_graph(self, data: Inventory) -> dict[str, list[str]]:
         """Build the adjacency list (connections are bidirectional)."""
         graph: dict[str, list[str]] = {name: [] for name in data['hubs']}
@@ -456,18 +458,3 @@ class ParsingData:
         """Return max_link_capacity of each connection."""
         return {frozenset((c['a'], c['b'])): c['capacity']
             for c in data['connections']}
-
-
-if __name__ == "__main__":
-    try:
-        test = ParsingValidator()
-        valid_drone = ValidatorParserDrone
-        valid_hub = ValidatorParserHub
-        valid_connection = ValidatorParserConnection
-        data = test.read_file("config.txt")
-        test2 = ParsingData()
-        test.check_data(data, valid_drone, valid_hub, valid_connection)
-        value = test2.pick_data(data)
-        print(value)
-    except BaseException as error:
-        print(error)
