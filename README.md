@@ -200,10 +200,9 @@ Drones that do not move are not written. The summary
 
 An AI assistant (Claude, by Anthropic) was used for the following tasks:
 
-- Writing the docstrings of the Python files.
+- Improving the docstrings of the Python files.
 - Shortening and refactoring the planners, the validator, the graph module
   and the visual representation.
-- Writing the turn-by-turn description and output methods.
 - Fixing `flake8` and `mypy` errors, including a bug in the detection of
   duplicate lines.
 - Improving the `Makefile` and writing this README.
